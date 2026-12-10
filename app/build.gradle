@@ -8,8 +8,8 @@ android {
         applicationId 'nl.retroid.touchguard'
         minSdk 33
         targetSdk 36
-        versionCode 24
-        versionName '2.0.2-beta.3'
+        versionCode 25
+        versionName '2.0.2-beta.4'
         testInstrumentationRunner 'nl.retroid.touchguard.ReliabilityInstrumentation'
     }
     sourceSets {

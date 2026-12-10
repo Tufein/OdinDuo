@@ -232,6 +232,40 @@ public class MainActivityTest {
         }
     }
 
+    @Test public void detailsAreBehindASingleToggle() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            View panel = activity.findViewById(R.id.details_panel);
+            TextView toggle = activity.findViewById(R.id.details_toggle);
+            assertEquals(View.GONE, panel.getVisibility());
+            assertEquals(activity.getString(R.string.details_show), toggle.getText().toString());
+            toggle.performClick();
+            assertEquals(View.VISIBLE, panel.getVisibility());
+            assertEquals(activity.getString(R.string.details_hide), toggle.getText().toString());
+            String body = ((TextView) activity.findViewById(R.id.details_body)).getText().toString();
+            assertTrue(body.contains(activity.getString(R.string.detail_stopped)));
+            assertTrue(body.contains(BuildConfig.VERSION_NAME));
+            toggle.performClick();
+            assertEquals(View.GONE, panel.getVisibility());
+        }
+    }
+
+    @Test public void diagnosticsReportStartsWithSupportSummary() throws Exception {
+        Bundle saved = new Bundle();
+        saved.putString("local_error", "AYN service unavailable");
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).create(saved).start().resume().visible()) {
+            MainActivity activity = controller.get();
+            activity.shareDiagnostics();
+            java.io.File report = new java.io.File(activity.getCacheDir(), "diagnostics/OdinDuo-diagnostics.txt");
+            assertTrue(report.isFile());
+            String text = new String(java.nio.file.Files.readAllBytes(report.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(text.startsWith(activity.getString(R.string.support_summary_title)));
+            assertTrue(text.contains(activity.getString(R.string.support_protection, activity.getString(R.string.title_error))));
+            assertTrue(text.contains("Suggested next step"));
+            assertTrue(text.contains("AYN service unavailable"));
+        }
+    }
+
     /** Simulates a live helper; a null version means it was started by an APK without the marker. */
     private static void writeLiveHelper(String version) throws Exception {
         java.io.File files = RuntimeEnvironment.getApplication().getFilesDir();
