@@ -2,7 +2,7 @@
 
 Priority 1 is **usability**: someone who just plugged in the Retroid Dual Screen should understand what OdinDuo does, see that it works, and recover from problems without reading the README or sharing logs. Reliability, efficiency and device support follow. Every item needs a completion criterion that can be checked, on a physical Odin 3 where hardware is involved.
 
-Status of the current line: 2.0.1 is released; 2.0.2-beta.2 adds resumable onboarding, screen-connection help and display diagnostics (see [docs/releases](docs/releases/)).
+Status of the current line: 2.0.1 is released; 2.0.2-beta.4 adds a calmer dashboard, a readable support summary, resumable onboarding, screen-connection help and display diagnostics (see [docs/releases](docs/releases/)).
 
 ## Priority 1: usability
 

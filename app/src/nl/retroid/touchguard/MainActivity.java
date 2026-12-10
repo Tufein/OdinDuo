@@ -44,6 +44,10 @@ public final class MainActivity extends AppCompatActivity {
     private MaterialButton start;
     private MaterialButton stop;
     private MaterialButton update;
+    private MaterialButton detailsToggle;
+    private View detailsPanel;
+    private TextView detailsBody;
+    private boolean detailsExpanded;
     private String localError;
     private MaterialSwitch automatic;
     private TextView automaticSummary;
@@ -75,6 +79,7 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        detailsExpanded = saved != null && saved.getBoolean("details_expanded");
         if (saved != null) {
             localError = saved.getString("local_error");
             if (SessionClock.sameBoot(saved.getString("request_boot"), BootIdentity.current(this))) {
@@ -106,6 +111,13 @@ public final class MainActivity extends AppCompatActivity {
         stop = findViewById(R.id.stop);
         update = findViewById(R.id.update);
         update.setOnClickListener(view -> startGuard());
+        detailsToggle = findViewById(R.id.details_toggle);
+        detailsPanel = findViewById(R.id.details_panel);
+        detailsBody = findViewById(R.id.details_body);
+        detailsToggle.setOnClickListener(view -> setDetailsExpanded(!detailsExpanded));
+        detailsPanel.setVisibility(detailsExpanded ? View.VISIBLE : View.GONE);
+        detailsToggle.setText(detailsExpanded ? R.string.details_hide : R.string.details_show);
+        detailsToggle.setIconResource(detailsExpanded ? R.drawable.ic_expand_less : R.drawable.ic_expand_more);
         automatic = findViewById(R.id.automatic);
         automaticSummary = findViewById(R.id.automatic_summary);
         ((TextView) findViewById(R.id.version)).setText(getString(R.string.version_label,
@@ -181,30 +193,13 @@ public final class MainActivity extends AppCompatActivity {
         boolean working = "starting".equals(state) || "recovering".equals(state) || "stopping".equals(state);
         findViewById(R.id.progress).setVisibility(working ? View.VISIBLE : View.GONE);
         findViewById(R.id.error_actions).setVisibility("error".equals(state) ? View.VISIBLE : View.GONE);
-        int titleResource = R.string.title_idle;
-        int chipResource = R.string.chip_idle;
-        switch (state) {
-            case "waiting": titleResource = R.string.title_waiting; chipResource = R.string.chip_waiting; break;
-            case "starting": titleResource = R.string.title_starting; chipResource = R.string.chip_starting; break;
-            case "recovering": titleResource = R.string.title_recovering; chipResource = R.string.chip_recovering; break;
-            case "active": titleResource = R.string.title_active; chipResource = R.string.chip_active; break;
-            case "stopping": titleResource = R.string.title_stopping; chipResource = R.string.chip_stopping; break;
-            case "error": titleResource = R.string.title_error; chipResource = R.string.chip_error; break;
-            case "outdated": titleResource = R.string.title_outdated; chipResource = R.string.chip_outdated; break;
-            default: break;
-        }
-        title.setText(titleResource);
-        stateChip.setText(chipResource);
-        boolean present = "active".equals(snapshot.state);
-        for (int id : InputDevice.getDeviceIds()) {
-            InputDevice input = InputDevice.getDevice(id);
-            if (input != null && UsbIdentity.matches(input.getVendorId(), input.getProductId())) {
-                present = true;
-                break;
-            }
-        }
+        title.setText(titleResource(state));
+        stateChip.setText(chipResource(state));
+        boolean present = isDisplayConnected();
+        String battery = batterySummary();
         device.setText(present ? R.string.device_connected : R.string.device_disconnected);
-        sessionInfo.setText(sessionSummary(snapshot));
+        sessionInfo.setText(sessionSummary(snapshot, battery));
+        if (detailsExpanded) detailsBody.setText(detailsSummary(snapshot, present, battery));
         updatingSwitch = true;
         automatic.setChecked(pendingAutomatic != null ? pendingAutomatic : enabled);
         automatic.setEnabled(pendingAutomatic == null && !pendingStart && !"stopping".equals(state));
@@ -393,12 +388,89 @@ public final class MainActivity extends AppCompatActivity {
                 }).setNegativeButton(android.R.string.cancel, null));
     }
 
-    private String sessionSummary(GuardStatusStore.Status snapshot) {
-        String battery = batterySummary();
+    private String sessionSummary(GuardStatusStore.Status snapshot, String battery) {
         if (snapshot.running && snapshot.sessionElapsed >= 0L) {
             return getString(R.string.session_summary, DateUtils.formatElapsedTime(snapshot.sessionElapsed / 1000L), battery);
         }
         return getString(R.string.session_latest, HistoryStore.latest(this), battery);
+    }
+
+    private void setDetailsExpanded(boolean expanded) {
+        detailsExpanded = expanded;
+        detailsPanel.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        detailsToggle.setText(expanded ? R.string.details_hide : R.string.details_show);
+        detailsToggle.setIconResource(expanded ? R.drawable.ic_expand_less : R.drawable.ic_expand_more);
+        if (expanded) refreshStatus();
+    }
+
+    private String detailsSummary(GuardStatusStore.Status snapshot, boolean present, String battery) {
+        String helper = VendorBridge.guardAlive(this) ? getString(R.string.detail_running) : getString(R.string.detail_stopped);
+        String session = snapshot.running && snapshot.sessionElapsed >= 0L
+                ? DateUtils.formatElapsedTime(snapshot.sessionElapsed / 1000L)
+                : getString(R.string.detail_not_active);
+        String display = present ? getString(R.string.detail_connected) : getString(R.string.detail_disconnected);
+        String last = snapshot.changedAt > 0L
+                ? DateUtils.getRelativeTimeSpanString(snapshot.changedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                : getString(R.string.detail_unknown);
+        String automatic = GuardPreferences.automatic(this) ? getString(R.string.setup_on) : getString(R.string.setup_off);
+        return getString(R.string.details_body, helper, session, display, battery, last, BuildConfig.VERSION_NAME);
+    }
+
+    private boolean isDisplayConnected() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice input = InputDevice.getDevice(id);
+            if (input != null && UsbIdentity.matches(input.getVendorId(), input.getProductId())) return true;
+        }
+        return false;
+    }
+
+    private static int titleResource(String state) {
+        switch (state) {
+            case "waiting": return R.string.title_waiting;
+            case "starting": return R.string.title_starting;
+            case "recovering": return R.string.title_recovering;
+            case "active": return R.string.title_active;
+            case "stopping": return R.string.title_stopping;
+            case "error": return R.string.title_error;
+            case "outdated": return R.string.title_outdated;
+            default: return R.string.title_idle;
+        }
+    }
+
+    private static int chipResource(String state) {
+        switch (state) {
+            case "waiting": return R.string.chip_waiting;
+            case "starting": return R.string.chip_starting;
+            case "recovering": return R.string.chip_recovering;
+            case "active": return R.string.chip_active;
+            case "stopping": return R.string.chip_stopping;
+            case "error": return R.string.chip_error;
+            case "outdated": return R.string.chip_outdated;
+            default: return R.string.chip_idle;
+        }
+    }
+
+    private String supportSummary(String state, boolean present) {
+        String automatic = GuardPreferences.automatic(this) ? getString(R.string.setup_on) : getString(R.string.setup_off);
+        String helper = VendorBridge.guardAlive(this) ? getString(R.string.detail_running) : getString(R.string.detail_stopped);
+        String display = present ? getString(R.string.detail_connected) : getString(R.string.detail_disconnected);
+        int next;
+        switch (state) {
+            case "active": next = R.string.support_next_active; break;
+            case "waiting": next = R.string.support_next_waiting; break;
+            case "outdated": next = R.string.support_next_outdated; break;
+            case "error": next = R.string.support_next_error; break;
+            case "starting":
+            case "stopping":
+            case "recovering": next = R.string.support_next_busy; break;
+            default: next = R.string.support_next_idle; break;
+        }
+        return getString(R.string.support_summary_title) + "\n"
+                + getString(R.string.support_protection, getString(titleResource(state))) + "\n"
+                + getString(R.string.support_auto, automatic) + "\n"
+                + getString(R.string.support_display, display) + "\n"
+                + getString(R.string.support_helper, helper) + "\n"
+                + getString(R.string.support_next, getString(next));
     }
 
     private String batterySummary() {
@@ -438,7 +510,12 @@ public final class MainActivity extends AppCompatActivity {
     void shareDiagnostics() {
         try {
             GuardStatusStore.Status snapshot = GuardStatusStore.read(this);
-            String report = "OdinDuo " + BuildConfig.VERSION_NAME + "\nAndroid " + android.os.Build.VERSION.RELEASE
+            String state = snapshot.state;
+            if (localError != null && !snapshot.running) state = "error";
+            if (VendorBridge.helperOutdated(this) && !"error".equals(state)) state = "outdated";
+            String report = supportSummary(state, isDisplayConnected())
+                    + (localError == null ? "" : "\n" + getString(R.string.support_app_message, localError))
+                    + "\n\nOdinDuo " + BuildConfig.VERSION_NAME + "\nAndroid " + android.os.Build.VERSION.RELEASE
                     + "\nDevice: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
                     + "\nFirmware: " + android.os.Build.DISPLAY + "\nCaptured at: " + java.time.Instant.now()
                     + "\nAuto protect: " + GuardPreferences.automatic(this) + "\nState: " + snapshot.state
@@ -481,6 +558,7 @@ public final class MainActivity extends AppCompatActivity {
         if (pendingAutomatic != null) saved.putBoolean("pending_automatic", pendingAutomatic);
         saved.putLong("mode_requested_at", modeRequestedAt);
         saved.putBoolean("notification_request_pending", notificationRequestPending);
+        saved.putBoolean("details_expanded", detailsExpanded);
         super.onSaveInstanceState(saved);
     }
 

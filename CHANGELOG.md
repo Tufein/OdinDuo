@@ -1,11 +1,17 @@
 # Changelog
 
-## 2.0.2-beta.3 — Unreleased
+## 2.0.2-beta.4 — Unreleased
 
-- Show “Update needed” with one “Update protection” action when a helper from an earlier APK is still running. Nothing is replaced silently; the existing protection path restores USB settings and starts the new helper, and the Auto protect setting is kept. Not yet verified on hardware.
+- Make the dashboard calmer and easier to scan: every state keeps one plain-language headline, a short next-step sentence and one main action. Session, helper, display, battery, last-update and version details now sit behind a **Details** toggle instead of competing with the status.
+- Start shared diagnostics with a readable **Support summary** — current protection state, Auto protect, display, helper and one suggested next step — before the existing technical report. Raw logs and redaction are unchanged.
+- Update the README quick start and troubleshooting guidance, and describe the ask-first **Update needed → Update protection** flow consistently.
+- Prepare version code 25. This is a source pre-release: no signed APK, hardware validation or VirusTotal scan is claimed yet.
+
+## 2.0.2-beta.3 — 2026-11-23 (source pre-release)
+
+- Show “Update needed” with one “Update protection” action when a helper from an earlier APK is still running. Nothing is replaced silently; the existing protection path restores USB settings and starts the new helper, and the Auto protect setting is kept.
 - Fail release builds early when the signing key is missing, and require the store, alias and key passwords when a custom ODINDUO_KEYSTORE is set.
 - Document the user-confirmed Odin settings solution for the black built-in display, in English and Dutch; keep the approximate “turn off screen” wording distinct from a verified firmware label.
-- Replace a helper left by an older APK automatically when protection next starts, restoring USB settings first. Updating no longer needs a manual Stop and Auto protect toggle.
 - Use plain-language dashboard titles in English and Dutch.
 - Add ROADMAP.md with usability as priority 1.
 - Prepare version code 24 with the signing identity of beta.1 and beta.2. No signed APK, hardware validation or VirusTotal scan is claimed yet.
